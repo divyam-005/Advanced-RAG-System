@@ -32,4 +32,4 @@ jobs:
       # 4. Run our regression test
       - name: Run RAG regression evaluation
         run: |
-          python regression_evaluation.py
+          python -m src.regression_evaluation
