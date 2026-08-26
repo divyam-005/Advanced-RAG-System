@@ -1,5 +1,5 @@
 import sys
-from retrieval_evaluation import run_retrieval_evaluation
+from src.retrieval_evaluation import run_retrieval_evaluation
 
 
 # ============================================================

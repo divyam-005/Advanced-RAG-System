@@ -6,3 +6,5 @@ rank-bm25
 numpy
 python-dotenv
 google-genai
+fastapi
+uvicorn

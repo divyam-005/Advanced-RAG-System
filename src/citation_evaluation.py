@@ -1,4 +1,4 @@
-from generation import ask_question
+from src.generation import ask_question
 
 
 # ============================================================

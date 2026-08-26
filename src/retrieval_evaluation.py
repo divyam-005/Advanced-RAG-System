@@ -1,4 +1,4 @@
-from retrieval import retrieve, chunk_lookup
+from src.retrieval import retrieve, chunk_lookup
 
 
 # ============================================================

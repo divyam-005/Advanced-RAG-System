@@ -1,7 +1,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
-from retrieval import retrieve
-from evaluation_queries import EVALUATION_DATA
+from src.retrieval import retrieve
+from src.evaluation_queries import EVALUATION_DATA
 
 THRESHOLDS = [-5.0, -5.5, -6.0, -6.5, -7.0, -7.5, -8.0, -8.5, -9.0]
 

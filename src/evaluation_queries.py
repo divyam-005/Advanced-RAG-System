@@ -1,4 +1,4 @@
-from retrieval import retrieve
+from src.retrieval import retrieve
 
 
 # ============================================================

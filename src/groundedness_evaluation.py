@@ -4,8 +4,8 @@ import json
 from dotenv import load_dotenv
 from google import genai
 
-from retrieval import retrieve
-from generation import generate_answer
+from src.retrieval import retrieve
+from src.generation import generate_answer
 
 
 # ============================================================
