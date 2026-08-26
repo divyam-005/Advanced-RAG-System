@@ -1,0 +1,36 @@
+name: RAG Regression Tests
+
+# When should GitHub run this?
+on:
+  push:
+  pull_request:
+
+jobs:
+  regression-test:
+
+    # GitHub gives us a temporary Ubuntu computer
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # 1. Download our repository onto that computer
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Install Python
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 3. Install our Python libraries
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # 4. Run our regression test
+      - name: Run RAG regression evaluation
+        run: |
+          cd src
+          python regression_evaluation.py
