@@ -1,5 +1,6 @@
 import os
 import pickle
+import time
 
 import chromadb
 import numpy as np
@@ -18,9 +19,10 @@ BASE_DIR = os.path.dirname(
     )
 )
 
-# ------------------------------------------------------------
+
+# ============================================================
 # STRUCTURAL INDEX
-# ------------------------------------------------------------
+# ============================================================
 
 CHROMA_PATH = os.path.join(
     BASE_DIR,
@@ -43,7 +45,7 @@ RETRIEVAL_TOP_K = 20
 
 RERANK_TOP_K = 20
 
-CONTEXT_TOP_K = 3
+CONTEXT_TOP_K = 2
 
 # Number of neighbors on either side.
 NEIGHBOR_CHUNKS = 1
@@ -271,6 +273,7 @@ def rerank(
     pairs = [
         [
             query,
+
             chunk_lookup[
                 chunk_id
             ]["text"]
@@ -352,12 +355,9 @@ def check_answerability(
         second_score
     )
 
-    # --------------------------------------------------------
-    # Current validated threshold
-    # --------------------------------------------------------
-
     answerable = (
-        best_score >=
+        best_score
+        >=
         MIN_BEST_SCORE
     )
 
@@ -379,12 +379,6 @@ def get_neighbor_chunks(
 
     """
     Return nearby chunks for a selected chunk.
-
-    We use the position in the chunk list rather than
-    trying to construct IDs.
-
-    Neighbor chunks are preferred when they belong to the
-    same Article or are immediately adjacent on the page.
     """
 
     if chunk_id not in chunk_position_lookup:
@@ -563,10 +557,6 @@ def build_context(
 
         score = item["score"]
 
-        # ----------------------------------------------------
-        # Debug output
-        # ----------------------------------------------------
-
         if score is not None:
 
             label = (
@@ -585,10 +575,6 @@ def build_context(
             f"{chunk.get('article')}"
         )
 
-        # ----------------------------------------------------
-        # Score text
-        # ----------------------------------------------------
-
         if score is not None:
 
             score_text = (
@@ -598,10 +584,6 @@ def build_context(
         else:
 
             score_text = "neighbor"
-
-        # ----------------------------------------------------
-        # Context block
-        # ----------------------------------------------------
 
         context_chunks.append(
             f"Page: "
@@ -638,12 +620,27 @@ def retrieve(
     verbose=False
 ):
 
+    # --------------------------------------------------------
+    # TOTAL RETRIEVAL TIMER
+    # --------------------------------------------------------
+
+    retrieval_start = time.perf_counter()
+
+
     # ========================================================
     # VECTOR SEARCH
     # ========================================================
 
+    vector_start = time.perf_counter()
+
     vector_results = vector_search(
         query
+    )
+
+    vector_latency = (
+        time.perf_counter()
+        -
+        vector_start
     )
 
     vector_ids = (
@@ -651,6 +648,7 @@ def retrieve(
             "ids"
         ][0]
     )
+
 
     # --------------------------------------------------------
     # DEBUG VECTOR RESULTS
@@ -683,8 +681,16 @@ def retrieve(
     # BM25 SEARCH
     # ========================================================
 
+    bm25_start = time.perf_counter()
+
     bm25_results = bm25_search(
         query
+    )
+
+    bm25_latency = (
+        time.perf_counter()
+        -
+        bm25_start
     )
 
     bm25_ids = [
@@ -696,6 +702,7 @@ def retrieve(
 
         for result in bm25_results
     ]
+
 
     # --------------------------------------------------------
     # DEBUG BM25 RESULTS
@@ -728,12 +735,21 @@ def retrieve(
     # RRF
     # ========================================================
 
+    rrf_start = time.perf_counter()
+
     rrf_results = reciprocal_rank_fusion(
         [
             vector_ids,
             bm25_ids
         ]
     )
+
+    rrf_latency = (
+        time.perf_counter()
+        -
+        rrf_start
+    )
+
 
     # --------------------------------------------------------
     # DEBUG RRF RESULTS
@@ -770,9 +786,17 @@ def retrieve(
     # RERANK
     # ========================================================
 
+    rerank_start = time.perf_counter()
+
     reranked_results = rerank(
         query,
         rrf_results
+    )
+
+    rerank_latency = (
+        time.perf_counter()
+        -
+        rerank_start
     )
 
 
@@ -835,8 +859,16 @@ def retrieve(
     # ANSWERABILITY
     # ========================================================
 
+    answerability_start = time.perf_counter()
+
     answerability = check_answerability(
         reranked_results
+    )
+
+    answerability_latency = (
+        time.perf_counter()
+        -
+        answerability_start
     )
 
     answerable = answerability[
@@ -881,6 +913,46 @@ def retrieve(
 
     if not answerable:
 
+        retrieval_latency = (
+            time.perf_counter()
+            -
+            retrieval_start
+        )
+
+        timing = {
+            "vector_search": round(
+                vector_latency,
+                4
+            ),
+
+            "bm25": round(
+                bm25_latency,
+                4
+            ),
+
+            "rrf": round(
+                rrf_latency,
+                4
+            ),
+
+            "reranking": round(
+                rerank_latency,
+                4
+            ),
+
+            "answerability": round(
+                answerability_latency,
+                4
+            ),
+
+            "context_building": 0.0,
+
+            "retrieval_total": round(
+                retrieval_latency,
+                4
+            )
+        }
+
         return {
             "answerable": False,
 
@@ -896,7 +968,9 @@ def retrieve(
 
             "score_gap": answerability[
                 "score_gap"
-            ]
+            ],
+
+            "timing": timing
         }
 
 
@@ -904,9 +978,93 @@ def retrieve(
     # BUILD FINAL CONTEXT
     # ========================================================
 
+    context_start = time.perf_counter()
+
     context = build_context(
         reranked_results
     )
+
+    context_latency = (
+        time.perf_counter()
+        -
+        context_start
+    )
+
+
+    # ========================================================
+    # TOTAL RETRIEVAL LATENCY
+    # ========================================================
+
+    retrieval_latency = (
+        time.perf_counter()
+        -
+        retrieval_start
+    )
+
+
+    # ========================================================
+    # TIMING RESULTS
+    # ========================================================
+
+    timing = {
+        "vector_search": round(
+            vector_latency,
+            4
+        ),
+
+        "bm25": round(
+            bm25_latency,
+            4
+        ),
+
+        "rrf": round(
+            rrf_latency,
+            4
+        ),
+
+        "reranking": round(
+            rerank_latency,
+            4
+        ),
+
+        "answerability": round(
+            answerability_latency,
+            4
+        ),
+
+        "context_building": round(
+            context_latency,
+            4
+        ),
+
+        "retrieval_total": round(
+            retrieval_latency,
+            4
+        )
+    }
+
+
+    # ========================================================
+    # OPTIONAL TIMING DEBUG
+    # ========================================================
+
+    if verbose:
+
+        print(
+            "\n================ RETRIEVAL TIMING "
+            "================\n"
+        )
+
+        for name, latency in timing.items():
+
+            print(
+                f"{name}: "
+                f"{latency:.4f}s"
+            )
+
+        print(
+            "\n============================================\n"
+        )
 
 
     # ========================================================
@@ -928,5 +1086,7 @@ def retrieve(
 
         "score_gap": answerability[
             "score_gap"
-        ]
+        ],
+
+        "timing": timing
     }
